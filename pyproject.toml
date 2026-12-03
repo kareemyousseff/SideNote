@@ -3,7 +3,10 @@ name = "sidenote"
 version = "0.1.0"
 description = "Sidenote"
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "google-genai",
+    "python-dotenv",
+]
 
 [project.scripts]
 sidenote = "sidenote:main"
