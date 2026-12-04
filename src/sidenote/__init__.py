@@ -14,13 +14,15 @@ INSTRUCTION = (
 
 
 def main() -> None:
-    load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+    repo_root = Path(__file__).resolve().parents[2]
+    load_dotenv(repo_root / ".env")
     client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
     result = subprocess.run(
         ["git", "diff", "--name-only", "HEAD~1", "HEAD"],
         capture_output=True,
         text=True,
     )
+    project = Path.cwd().name
     for name in result.stdout.splitlines():
         try:
             with open(name, encoding="utf-8") as f:
@@ -34,6 +36,9 @@ def main() -> None:
         )
         print(name)
         print(response.text, end="")
+        saved = repo_root / "sidenote" / project / f"{name}.md"
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        saved.write_text(response.text or "", encoding="utf-8")
 
 
 if __name__ == "__main__":
