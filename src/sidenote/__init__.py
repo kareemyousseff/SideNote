@@ -22,6 +22,32 @@ def function_names(source: str) -> list[str]:
     return names
 
 
+_TOXIC = {
+    types.HarmCategory.HARM_CATEGORY_HARASSMENT,
+    types.HarmCategory.HARM_CATEGORY_HATE_SPEECH,
+    types.HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
+}
+
+_TOO_HIGH = {
+    types.HarmProbability.MEDIUM,
+    types.HarmProbability.HIGH,
+}
+
+
+def toxic_categories(response) -> list[str]:
+    candidates = response.candidates or []
+    if not candidates or not candidates[0].safety_ratings:
+        return []
+    names = []
+    for rating in candidates[0].safety_ratings:
+        if rating.category not in _TOXIC:
+            continue
+        score = rating.probability_score or 0
+        if rating.blocked or rating.probability in _TOO_HIGH or score >= 0.5:
+            names.append(rating.category.value.removeprefix("HARM_CATEGORY_"))
+    return names
+
+
 def missing_functions(source: str, explanation: str) -> list[str]:
     text = explanation or ""
     missing = []
@@ -49,7 +75,7 @@ def main() -> None:
         text=True,
     )
     project = Path.cwd().name
-    missed = False
+    failed = False
     for name in result.stdout.splitlines():
         try:
             with open(name, encoding="utf-8") as f:
@@ -68,9 +94,15 @@ def main() -> None:
         saved.write_text(response.text or "", encoding="utf-8")
         missing = missing_functions(contents, response.text or "")
         if missing:
-            missed = True
+            failed = True
             print("missing functions: " + ", ".join(missing))
-    if missed:
+        toxic = toxic_categories(response)
+        if toxic:
+            failed = True
+            print("toxicity: " + ", ".join(toxic))
+        else:
+            print("toxicity: none")
+    if failed:
         raise SystemExit(1)
 
 
